@@ -262,12 +262,16 @@ public class RNWifiModule extends ReactContextBaseJavaModule {
      * Example:  wifi.findAndConnect(ssid, password, false);
      * The promise will resolve with the message 'connected' when the user is connected on Android.
      *
-     * @param options to connect with a wifi network
+     * @param options to connect with a wifi network, `skipSsidVerification` (Android 10 and later) to
+     *                connect without the location permission by not reading back the SSID after connecting
      * @param promise to send success/error feedback
      */
     @ReactMethod
     public void connectToProtectedWifiSSID(@NonNull ReadableMap options, final Promise promise) {
-        if (!assertLocationPermissionGranted(promise)) {
+        // Only for Android 10 and later, older versions need the SSID check to know if the connection succeeded.
+        final boolean skipSsidVerification = isAndroidTenOrLater() && options.hasKey("skipSsidVerification") && options.getBoolean("skipSsidVerification");
+
+        if (!skipSsidVerification && !assertLocationPermissionGranted(promise)) {
             return;
         }
 
@@ -283,8 +287,8 @@ public class RNWifiModule extends ReactContextBaseJavaModule {
 
         this.removeWifiNetwork(ssid, promise, () -> {
             assert ssid != null;
-            connectToWifiDirectly(ssid, password, isHidden, secondsTimeout, promise);
-        }, TIMEOUT_REMOVE_MILLIS);
+            connectToWifiDirectly(ssid, password, isHidden, secondsTimeout, skipSsidVerification, promise);
+        }, TIMEOUT_REMOVE_MILLIS, !skipSsidVerification);
     }
 
 
@@ -499,8 +503,12 @@ public class RNWifiModule extends ReactContextBaseJavaModule {
     }
 
     private void removeWifiNetwork(final String SSID, final Promise promise, final Runnable onSuccess, final int timeout) {
+        removeWifiNetwork(SSID, promise, onSuccess, timeout, true);
+    }
+
+    private void removeWifiNetwork(final String SSID, final Promise promise, final Runnable onSuccess, final int timeout, final boolean requireLocationPermission) {
         final boolean locationPermissionGranted = PermissionUtils.isLocationPermissionGranted(context);
-        if (!locationPermissionGranted) {
+        if (requireLocationPermission && !locationPermissionGranted) {
             promise.reject(IsRemoveWifiNetworkErrorCodes.locationPermissionMissing.toString(), "Location permission (ACCESS_FINE_LOCATION) is not granted");
             return;
         }
@@ -573,8 +581,12 @@ public class RNWifiModule extends ReactContextBaseJavaModule {
     }
 
     private void connectToWifiDirectly(@NonNull final String SSID, @NonNull final String password, final boolean isHidden, final int timeout, final Promise promise) {
+        connectToWifiDirectly(SSID, password, isHidden, timeout, false, promise);
+    }
+
+    private void connectToWifiDirectly(@NonNull final String SSID, @NonNull final String password, final boolean isHidden, final int timeout, final boolean skipSsidVerification, final Promise promise) {
         if (isAndroidTenOrLater()) {
-            connectAndroidQ(SSID, password, isHidden, timeout, promise);
+            connectAndroidQ(SSID, password, isHidden, timeout, skipSsidVerification, promise);
         } else {
             connectPreAndroidQ(SSID, password, promise);
         }
@@ -619,7 +631,7 @@ public class RNWifiModule extends ReactContextBaseJavaModule {
     }
 
     @RequiresApi(api = Build.VERSION_CODES.Q)
-    private void connectAndroidQ(@NonNull final String SSID, @NonNull final String password, final boolean isHidden, final int timeout, final Promise promise) {
+    private void connectAndroidQ(@NonNull final String SSID, @NonNull final String password, final boolean isHidden, final int timeout, final boolean skipSsidVerification, final Promise promise) {
         WifiNetworkSpecifier.Builder wifiNetworkSpecifier = new WifiNetworkSpecifier.Builder()
                 .setIsHiddenSsid(isHidden)
                 .setSsid(SSID);
@@ -660,7 +672,7 @@ public class RNWifiModule extends ReactContextBaseJavaModule {
                 joinedNetwork = network;
                 DisconnectCallbackHolder.getInstance().bindProcessToNetwork(network);
                 //connectivityManager.setNetworkPreference(ConnectivityManager.DEFAULT_NETWORK_PREFERENCE);
-                if (!pollForValidSSID(3, SSID)) {
+                if (!skipSsidVerification && !pollForValidSSID(3, SSID)) {
                     promise.reject(ConnectErrorCodes.android10ImmediatelyDroppedConnection.toString(), "Firmware bugs on OnePlus prevent it from connecting on some firmware versions.");
                     return;
                 }

@@ -235,13 +235,34 @@ Used on iOS. If true, the network is WEP Wi-Fi; otherwise it is a WPA or WPA2 pe
 Type: `boolean`
 Used on Android. If true, the network is a hidden Wi-Fi network.
 
-### `connectToProtectedWifiSSID({ ssid: string, password: string, isWEP: boolean, isHidden: boolean, timeout: number }): Promise`
-Same params as above but passed as an object and with a timeout parameter added.
+### `connectToProtectedWifiSSID({ ssid: string, password: string, isWEP: boolean, isHidden: boolean, timeout: number, skipSsidVerification: boolean }): Promise`
+Same params as above but passed as an object and with the timeout and skipSsidVerification parameters added.
 
 #### timeout
 
 Type: `number`
 Used on Android to set a timeout in seconds. Default 15 seconds.
+
+#### skipSsidVerification
+
+Type: `boolean`
+Used on Android 10 and later. Default `false`. It has no effect on Android 9 and earlier, and iOS ignores it.
+
+If true, this method does not require the location permission (`ACCESS_FINE_LOCATION`) or location services, so you can connect to a network whose exact SSID you already know (e.g. the hotspot of an IoT device) without showing the location prompt:
+
+* The location permission and location services are not checked, so the promise does not reject with `locationPermissionMissing` or `locationServicesOff`.
+* The promise resolves as soon as Android reports the requested network as available. The SSID of the connected network is not read back and compared with the requested one, because Android hides it from apps without the location permission.
+
+The trade-off: the SSID check exists to catch a firmware bug on some OnePlus devices where connecting reports success and the connection is then dropped (the `android10ImmediatelyDroppedConnection` error). If you set this option you give up that protection, so confirm the connection yourself, for example by reaching the device you are connecting to.
+
+```javascript
+await WifiManager.connectToProtectedWifiSSID({
+  ssid,
+  password,
+  skipSsidVerification: true,
+});
+// Confirm the connection yourself, e.g. by sending a request to the device.
+```
 
 #### Errors:
 * ⚪iOS:

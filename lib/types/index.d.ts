@@ -120,6 +120,12 @@ declare module 'react-native-wifi-reborn' {
          * only for Android, timeout in seconds. If the connection is not established in this time, it will reject. Default is 15 seconds.
          */
         timeout?: number;
+        /**
+         * only for Android 10 and later, ignored on older versions. If `true`, the location permission is not required
+         * and the promise resolves as soon as Android reports the network as available, without reading back
+         * the name of the connected network. Confirm the connection yourself, e.g. by reaching the device. Default is `false`.
+         */
+        skipSsidVerification?: boolean;
     };
 
     export enum GET_CURRENT_WIFI_SSID_ERRRORS {
@@ -226,7 +232,7 @@ declare module 'react-native-wifi-reborn' {
         /**
          * Connects to a WiFi network. Rejects with an error if it couldn't connect.
          *
-         * @param options Connection options object containing, SSID, password, isWep, isHidden, timeout
+         * @param options Connection options object containing, SSID, password, isWep, isHidden, timeout, skipSsidVerification
          */
         connectToProtectedWifiSSID(options: ConnectToProtectedSSIDParams): Promise<void>;
 

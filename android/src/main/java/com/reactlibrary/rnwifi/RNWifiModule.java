@@ -288,7 +288,7 @@ public class RNWifiModule extends ReactContextBaseJavaModule {
         this.removeWifiNetwork(ssid, promise, () -> {
             assert ssid != null;
             connectToWifiDirectly(ssid, password, isHidden, secondsTimeout, skipSsidVerification, promise);
-        }, TIMEOUT_REMOVE_MILLIS, !skipSsidVerification);
+        }, TIMEOUT_REMOVE_MILLIS);
     }
 
 
@@ -503,16 +503,6 @@ public class RNWifiModule extends ReactContextBaseJavaModule {
     }
 
     private void removeWifiNetwork(final String SSID, final Promise promise, final Runnable onSuccess, final int timeout) {
-        removeWifiNetwork(SSID, promise, onSuccess, timeout, true);
-    }
-
-    private void removeWifiNetwork(final String SSID, final Promise promise, final Runnable onSuccess, final int timeout, final boolean requireLocationPermission) {
-        final boolean locationPermissionGranted = PermissionUtils.isLocationPermissionGranted(context);
-        if (requireLocationPermission && !locationPermissionGranted) {
-            promise.reject(IsRemoveWifiNetworkErrorCodes.locationPermissionMissing.toString(), "Location permission (ACCESS_FINE_LOCATION) is not granted");
-            return;
-        }
-
         final Handler timeoutHandler = new Handler(Looper.getMainLooper());
         final Runnable timeoutRunnable = () -> {
             promise.reject(ConnectErrorCodes.timeoutOccurred.toString(), "Connection timeout");

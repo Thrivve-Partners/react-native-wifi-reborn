@@ -412,8 +412,7 @@ Returns the IP of the currently connected WiFi network.
 This method will remove the wifi network configuration.
 If you are connected to that network, it will disconnect.
 
-#### Errors:
-* `locationPermissionMissing`: Starting android 6, location permission needs to be granted for wifi 
+This method does not require the location permission.
 
 ### `forceWifiUsage(useWifi: boolean): Promise<void>`
 Deprecated; see forceWifiUsageWithOptions.
